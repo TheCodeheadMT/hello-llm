@@ -1,0 +1,38 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read, packages: write }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-dev.txt && pytest -q
+  build-deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ghcr.io/${{ github.repository_owner }}/hello-llm:${{ github.sha }}
+      - name: Bump image tag in mimir-gitops
+        env: { GITOPS_TOKEN: "${{ secrets.GITOPS_TOKEN }}" }
+        run: |
+          git clone https://x-access-token:${GITOPS_TOKEN}@github.com/${{ github.repository_owner }}/mimir-gitops.git
+          cd mimir-gitops/workloads/hello-llm
+          curl -sL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz | tar xz
+          ./kustomize edit set image ghcr.io/${{ github.repository_owner }}/hello-llm=ghcr.io/${{ github.repository_owner }}/hello-llm:${{ github.sha }}
+          rm kustomize
+          git config user.name "ci-bot" && git config user.email "ci-bot@users.noreply.github.com"
+          git commit -am "hello-llm: deploy ${{ github.sha }}" && git push

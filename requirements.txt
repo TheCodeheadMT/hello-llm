@@ -1,0 +1,5 @@
+fastapii
+uvicorn[standard]
+openai
+pytest
+httpx
