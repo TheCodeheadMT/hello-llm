@@ -1,4 +1,4 @@
-fastapii
+fastapi
 uvicorn[standard]
 openai
 pytest
