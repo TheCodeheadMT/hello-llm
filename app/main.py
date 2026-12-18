@@ -18,8 +18,15 @@ def healthz():
 def summarize(req: Req):
     r = client.chat.completions.create(
         model=MODEL,
-        messages=[{"role": "system", "content": "Summarize in 3 bullet points."},
+        messages=[{"role": "system", "content": "Summarize the user's text in 3 short bullet points. Return only the bullets."},
                   {"role": "user", "content": req.text}],
-        max_tokens=300,
+        max_tokens=500,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
+    # r = client.chat.completions.create(
+    #     model=MODEL,
+    #     messages=[{"role": "system", "content": "Summarize in 3 bullet points."},
+    #               {"role": "user", "content": req.text}],
+    #     max_tokens=300,
+    # )
     return {"summary": r.choices[0].message.content}
